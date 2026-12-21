@@ -88,7 +88,8 @@ export function ImageCompressor() {
 
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-      <FileDropZone accept="image/*" multiple disabled={compressing} title={files.length ? `${files.length} images selected` : "Drop images here"} hint="Choose images to compress" onFiles={picked=>{setFiles(picked.slice(0,maxBatch));setResults([]);setDownloadResult(null);}} />
+      <FileDropZone accept="image/*" multiple disabled={compressing} title={files.length ? `${files.length} images selected` : "Drop images here"} hint="Choose images to compress" onFiles={picked=>{if(files.length+picked.length>maxBatch){setError(`Choose no more than ${maxBatch} images.`);return;}setFiles(prev=>[...prev,...picked]);setError(null);setResults([]);setDownloadResult(null);}} />
+      {files.length>0&&<ul className="space-y-1 text-xs">{files.map((f,i)=><li key={i} className="flex justify-between gap-2"><span className="break-all">{f.name}</span><button disabled={compressing} onClick={()=>{setFiles(prev=>prev.filter((_,j)=>j!==i));setResults([]);setDownloadResult(null);}}>Remove</button></li>)}</ul>}
       {files.length >= maxBatch && !isPro && (
         <p className="text-xs text-muted">
           Free is limited to {FREE_MAX_BATCH} images at once.{" "}
@@ -175,3 +176,4 @@ export function ImageCompressor() {
     </div>
   );
 }
+

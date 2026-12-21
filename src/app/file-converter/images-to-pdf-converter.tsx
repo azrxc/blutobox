@@ -43,7 +43,7 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export function ImagesToPdfConverter() {
+export function ImagesToPdfConverter({scan=false}:{scan?:boolean} = {}) {
   const [files, setFiles] = useState<File[]>([]);
   const [converting, setConverting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +93,7 @@ export function ImagesToPdfConverter() {
     <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
       <FileDropZone accept="image/*" multiple disabled={converting} title={files.length ? `${files.length} images selected` : "Drop images here"} hint="Add images in the order you want" onFiles={picked=>{setFiles(prev=>[...prev,...picked]);setResult(null);setError(null);}} />
 
+      {scan&&<label className="block rounded-lg border border-border p-3 text-sm text-muted">Take a document photo<input type="file" accept="image/*" capture="environment" disabled={converting} className="mt-2 block w-full text-xs" onChange={e=>{const picked=Array.from(e.target.files??[]);setFiles(prev=>[...prev,...picked]);setResult(null);e.target.value="";}}/></label>}
       {files.length > 0 && (
         <ul className="space-y-1.5 rounded-xl border border-border bg-background p-3">
           {files.map((f, i) => (
@@ -124,3 +125,4 @@ export function ImagesToPdfConverter() {
     </div>
   );
 }
+

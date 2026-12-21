@@ -100,8 +100,9 @@ export function ImageFormatConverter({ initialFormat = "png" }: { initialFormat?
 
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-      <FileDropZone accept="image/*" multiple disabled={converting} title={files.length ? `${files.length} images selected` : "Drop images here"} hint="Choose images to convert" onFiles={picked=>{setFiles(picked);setResult(null);setError(null);}} />
+      <FileDropZone accept="image/*" multiple disabled={converting} title={files.length ? `${files.length} images selected` : "Drop images here"} hint="Choose images to convert" onFiles={picked=>{if(files.length+picked.length>20){setError("Choose up to 20 images.");return;}setFiles(prev=>[...prev,...picked]);setResult(null);setError(null);}} />
 
+      {files.length>0&&<ul className="space-y-1 text-xs">{files.map((f,i)=><li key={i} className="flex justify-between gap-2"><span className="break-all">{f.name}</span><button disabled={converting} onClick={()=>{setFiles(prev=>prev.filter((_,j)=>j!==i));setResult(null);}}>Remove</button></li>)}</ul>}
       <div className="space-y-1.5">
         <label className="text-xs text-muted" htmlFor="format">
           Convert to
@@ -150,3 +151,4 @@ export function ImageFormatConverter({ initialFormat = "png" }: { initialFormat?
     </div>
   );
 }
+
