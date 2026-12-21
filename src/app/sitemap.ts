@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PDF_TOOLS } from "./file-converter/pdf-tools";
 
 // Only genuinely public, indexable, evergreen pages - deliberately excludes /f/[slug]
 // (file pages already set noindex for privacy - see that page's own metadata), account
@@ -39,7 +40,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/file-converter/video-to-gif",
   ];
 
-  return routes.map((route) => ({
+  return [...new Set([...routes, ...PDF_TOOLS.map(tool => "/file-converter/" + tool.id)])].map((route) => ({
     url: `${base}${route}`,
     lastModified: now,
     changeFrequency: route === "" ? "daily" : "weekly",
@@ -62,3 +63,4 @@ export default function sitemap(): MetadataRoute.Sitemap {
           : 0.5,
   }));
 }
+

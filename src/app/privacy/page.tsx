@@ -11,6 +11,7 @@ export default function PrivacyPage() {
           <li>Uploaded files and their metadata (filename, size, type)</li>
           <li>The IP address of uploaders and downloaders, used for abuse prevention, rate limiting, and enforcing daily download limits</li>
           <li>Payment information for Pro subscriptions, handled entirely by Stripe. We never see or store your card number</li>
+          <li>File-converter browser tools process files locally. Optional document-engine tools send selected files to our separate processing server only after you consent; temporary processing files are deleted after conversion and are not added to your account storage unless you explicitly share them.</li>
           <li>Study planner tasks are stored locally in your browser, not synced to our servers. You can remove them or clear browser storage.</li>
           <li>A session cookie to keep you signed in, and a short-lived cookie to remember that you&apos;ve unlocked a password-protected link</li>
         </ul>
@@ -87,3 +88,4 @@ export default function PrivacyPage() {
     </main>
   );
 }
+

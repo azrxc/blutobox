@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { zipFiles } from "@/lib/zip-files";
 import { FileDropZone } from "../file-drop-zone";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -95,21 +96,23 @@ export function VideoToGifConverter() {
   const maxDuration = isPro ? PRO_MAX_DURATION_SECONDS : FREE_MAX_DURATION_SECONDS;
   const maxFps = isPro ? PRO_MAX_FPS : FREE_MAX_FPS;
 
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [fps, setFps] = useState(10);
   const [duration, setDuration] = useState(4);
   const [converting, setConverting] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<Blob | null>(null);
+  const [result, setResult] = useState<File | null>(null);
 
   async function handleConvert() {
-    if (!file) return;
+    if (!files.length) return;
     setConverting(true);
     setError(null);
     setProgress({ done: 0, total: 0 });
     setResult(null);
     try {
+      const outputs:File[]=[];
+      for(const file of files){
       const blob = await convertToGif(
         file,
         Math.min(fps, maxFps),
@@ -117,8 +120,10 @@ export function VideoToGifConverter() {
         480,
         (done, total) => setProgress({ done, total })
       );
-      downloadBlob(blob, renameExt(file.name));
-      setResult(blob);
+      outputs.push(new File([blob],renameExt(file.name),{type:"image/gif"}));
+      }
+      const packed=outputs.length===1?outputs[0]:new File([await zipFiles(outputs)],"converted-videos.zip",{type:"application/zip"});
+      downloadBlob(packed,packed.name);setResult(packed);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Conversion failed");
     } finally {
@@ -128,8 +133,9 @@ export function VideoToGifConverter() {
 
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-      <FileDropZone accept="video/*"  disabled={converting} title={file?.name || "Drop a video here"} hint="Choose one video" onFiles={picked=>{setFile(picked[0]??null);setResult(null);setError(null);}} />
+      <FileDropZone accept="video/*"  multiple disabled={converting} title={files.length ? `${files.length} videos selected` : "Drop videos here"} hint="Choose up to 5 small clips" onFiles={picked=>{if(files.length+picked.length>5){setError("Choose up to 5 videos.");return;}setFiles(prev=>[...prev,...picked]);setResult(null);setError(null);}} />
 
+      {files.length>0&&<ul className="space-y-1 text-xs">{files.map((f,i)=><li key={i} className="flex justify-between gap-2"><span className="break-all">{f.name}</span><button disabled={converting} onClick={()=>{setFiles(prev=>prev.filter((_,j)=>j!==i));setResult(null);}}>Remove</button></li>)}</ul>}
       <p className="text-xs text-muted">
         Converts the first {duration}s of the video, entirely in your browser. Longer or higher-FPS conversions
         take more time and memory, keep clips short for the best result.
@@ -181,7 +187,7 @@ export function VideoToGifConverter() {
 
       <button
         onClick={handleConvert}
-        disabled={!file || converting}
+        disabled={!files.length || converting}
         className="w-full rounded-full bg-accent py-2.5 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-85 disabled:opacity-40"
       >
         {converting
@@ -190,7 +196,8 @@ export function VideoToGifConverter() {
             : "Loading video…"
           : "Convert & download"}
       </button>
-      {result && <UploadToBlutoButton blob={result} filename={file ? renameExt(file.name) : "video.gif"} />}
+      {result && <UploadToBlutoButton blob={result} filename={result.name} />}
     </div>
   );
 }
+

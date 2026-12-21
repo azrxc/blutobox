@@ -1,21 +1,11 @@
 import type { Metadata } from "next";
-import { ToolPageLayout } from "../tool-page-layout";
-import { DocToPdfConverter } from "../lazy-tools";
+import { FileConverterTool } from "../file-converter-tool";
 
 export const metadata: Metadata = {
   title: "Convert Word to PDF Free | Bluto Box",
-  description: "Convert a .docx Word document to PDF for free, right in your browser. No upload, no sign-up.",
+  description: "Convert Word documents to PDF in batches. Use local DOCX conversion or the optional document engine.",
 };
 
 export default function WordToPdfPage() {
-  return (
-    <ToolPageLayout
-      title="Convert Word to PDF"
-      intro="Turn a .docx file into a PDF."
-      structuredDataPath="/file-converter/word-to-pdf"
-      structuredDataDescription="Convert a .docx Word document to PDF for free, right in your browser. No upload, no sign-up."
-    >
-      <DocToPdfConverter />
-    </ToolPageLayout>
-  );
+  return <main className="flex flex-1 flex-col items-center px-4 py-10"><FileConverterTool initialTool="word-to-pdf" /></main>;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { zipFiles } from "@/lib/zip-files";
 import { FileDropZone } from "../file-drop-zone";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -22,14 +23,14 @@ export function DocToPdfConverter() {
   const { data: session } = useSession();
   const isPro = session?.user?.planTier === "PRO";
 
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [converting, setConverting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<Blob | null>(null);
+  const [result, setResult] = useState<File | null>(null);
   const [margin, setMargin] = useState(10);
 
   async function handleConvert() {
-    if (!file) return;
+    if (!files.length) return;
     setConverting(true);
     setError(null);
     setResult(null);
@@ -42,6 +43,8 @@ export function DocToPdfConverter() {
       const mammothMod = await import("mammoth/mammoth.browser.js");
       const mammoth = mammothMod.default ?? mammothMod;
 
+      const outputs: File[] = [];
+      for (const file of files) {
       const arrayBuffer = await file.arrayBuffer();
       const { value: html } = await mammoth.convertToHtml(
         { arrayBuffer },
@@ -57,7 +60,14 @@ export function DocToPdfConverter() {
       container.style.fontFamily = "Arial, sans-serif";
       container.style.fontSize = "12px";
       container.style.lineHeight = "1.5";
-      container.innerHTML = html;
+      const parsed = new DOMParser().parseFromString(html, "text/html");
+      parsed.querySelectorAll("script,style,iframe,object,embed,link,meta,form,svg,math").forEach(node => node.remove());
+      parsed.querySelectorAll("*").forEach(node => {
+        for (const attr of Array.from(node.attributes)) {
+          if (!["colspan", "rowspan", "alt", "src"].includes(attr.name) || (attr.name === "src" && !(node.tagName === "IMG" && /^data:image\/(png|jpeg|gif|webp);base64,/i.test(attr.value)))) node.removeAttribute(attr.name);
+        }
+      });
+      container.replaceChildren(...Array.from(parsed.body.childNodes));
       document.body.appendChild(container);
 
       const html2pdf = (await import("html2pdf.js")).default;
@@ -66,20 +76,24 @@ export function DocToPdfConverter() {
         .from(container)
         .outputPdf("blob");
 
-      downloadBlob(blob, file.name.replace(/\.docx?$/i, ".pdf"));
-      setResult(blob);
+      outputs.push(new File([blob], file.name.replace(/\.docx?$/i, ".pdf"), {type:"application/pdf"}));
+      container.remove(); container = null;
+      }
+      const packed=outputs.length===1?outputs[0]:new File([await zipFiles(outputs)],"word-to-pdf.zip",{type:"application/zip"});
+      downloadBlob(packed,packed.name);setResult(packed);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Conversion failed");
     } finally {
-      if (container) document.body.removeChild(container);
+      if (container) container.remove();
       setConverting(false);
     }
   }
 
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
-      <FileDropZone accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"  disabled={converting} title={file?.name || "Drop a Word document here"} hint="DOCX files only" onFiles={picked=>{setFile(picked[0]??null);setResult(null);setError(null);}} />
+      <FileDropZone accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"  multiple disabled={converting} title={files.length ? `${files.length} documents selected` : "Drop Word documents here"} hint="DOCX files only; add multiple files" onFiles={picked=>{if(files.length+picked.length>20||[...files,...picked].reduce((n,f)=>n+f.size,0)>100*1024*1024){setError("Choose up to 20 documents and 100 MB total.");return;}setFiles(prev=>[...prev,...picked]);setResult(null);setError(null);}} />
 
+      {files.length>0&&<ul className="space-y-1 text-xs">{files.map((f,i)=><li key={i} className="flex justify-between gap-2"><span className="break-all">{f.name}</span><button disabled={converting} onClick={()=>{setFiles(prev=>prev.filter((_,j)=>j!==i));setResult(null);}}>Remove</button></li>)}</ul>}
       <p className="rounded-lg bg-yellow-500/10 px-3 py-2 text-xs text-yellow-800 dark:text-yellow-300">
         Works best for simple documents (text, headings, basic images). Complex tables, columns, or heavy
         formatting may not convert perfectly, since this runs entirely in your browser instead of a full Word
@@ -119,12 +133,13 @@ export function DocToPdfConverter() {
 
       <button
         onClick={handleConvert}
-        disabled={!file || converting}
+        disabled={!files.length || converting}
         className="w-full rounded-full bg-accent py-2.5 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-85 disabled:opacity-40"
       >
         {converting ? "Converting…" : "Convert & download"}
       </button>
-      {result && <UploadToBlutoButton blob={result} filename={file ? file.name.replace(/\.docx?$/i, ".pdf") : "document.pdf"} />}
+      {result && <UploadToBlutoButton blob={result} filename={result.name} />}
     </div>
   );
 }
+
