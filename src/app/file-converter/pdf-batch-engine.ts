@@ -19,10 +19,12 @@ function output(bytes:Uint8Array,name:string,type="application/pdf"){return new 
 async function loadPdfJs(file:File) {
   const pdfjs=await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc=new URL("pdfjs-dist/build/pdf.worker.min.mjs",import.meta.url).toString();
-  return pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
+  const task=pdfjs.getDocument({data:await file.arrayBuffer()});
+  try {return {pdf:await task.promise,task};}
+  catch(error){await task.destroy();throw error;}
 }
 async function extractText(file:File) {
-  const pdf=await loadPdfJs(file);
+  const {pdf,task}=await loadPdfJs(file);
   try {
     const parts:string[]=[];
     for(let i=1;i<=pdf.numPages;i++){
@@ -30,7 +32,7 @@ async function extractText(file:File) {
       parts.push(content.items.map(item=>"str" in item?item.str+(item.hasEOL?"\n":" "):"").join("").trim());
     }
     return parts;
-  } finally {await pdf.destroy();}
+  } finally {await task.destroy();}
 }
 function summarize(pages:string[]) {
   const sentences=pages.flatMap((page,i)=>(page.replace(/\s+/g," ").match(/[^.!?]+[.!?]+|[^.!?]+$/g)??[]).map(text=>({text:text.trim(),page:i+1}))).filter(s=>s.text.length>10);
@@ -71,7 +73,7 @@ export async function convertLocal(id:PdfToolId, files:File[], options:Options, 
     progress(`Processing ${index+1} of ${files.length}: ${file.name}`);
     const name=baseName(file);
     if(id==="pdf-to-jpg"){
-      const pdf=await loadPdfJs(file);
+      const {pdf,task}=await loadPdfJs(file);
       try{
         if(pdf.numPages>150)throw new Error("Choose a PDF with at most 150 pages for image export.");
         for(let i=1;i<=pdf.numPages;i++){
@@ -85,7 +87,7 @@ export async function convertLocal(id:PdfToolId, files:File[], options:Options, 
           if(blob.type!=="image/jpeg")throw new Error("This browser cannot export JPG.");
           results.push(new File([blob],`${name}-page-${i}.jpg`,{type:"image/jpeg"}));canvas.width=0;canvas.height=0;page.cleanup();
         }
-      }finally{await pdf.destroy();}
+      }finally{await task.destroy();}
       continue;
     }
     if(id==="pdf-to-markdown"||id==="pdf-summary"){
